@@ -1,25 +1,29 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "土とろくろ",
+    "slug": "tsuchi-to-rokuro",
+    "description": "両親指で土を整える、30秒勝負の和風ろくろゲーム",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
+    "platforms": ["ios", "android"],
+    "backgroundColor": "#21150f",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "jp.codex.tsuchitorokuro"
     },
     "android": {
+      "package": "jp.codex.tsuchitorokuro",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#203c52",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
+      "predictiveBackGestureEnabled": false,
+      "userInterfaceStyle": "light"
     }
   }
 }

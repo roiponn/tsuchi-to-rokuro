@@ -1,12 +1,14 @@
 {
-  "name": "mobile",
+  "name": "tsuchi-to-rokuro",
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
     "expo": "~57.0.12",
+    "expo-haptics": "~57.0.1",
     "expo-status-bar": "~57.0.1",
     "react": "19.2.3",
-    "react-native": "0.86.2"
+    "react-native": "0.86.2",
+    "react-native-svg": "15.15.4"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -16,7 +18,10 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test src/game.test.ts",
+    "check": "npm run typecheck && npm test"
   },
-  "private": true
+  "private": true,
+  "license": "UNLICENSED"
 }
