@@ -14,6 +14,7 @@ import {
 import { PotteryCanvas, TargetSilhouette } from './src/components/PotteryCanvas';
 import { RealisticChrome } from './src/components/RealisticChrome';
 import {
+  CHALLENGES,
   Challenge,
   describeFailure,
   getChallenge,
@@ -45,7 +46,7 @@ function Intro({ onStart }: { onStart: () => void }) {
   return (
     <View style={styles.overlay}>
       <View style={styles.introCard}>
-        <Text style={styles.kicker}>両手でつくる、三十秒の一器</Text>
+        <Text style={styles.kicker}>回る土を立ち上げる、三十秒の一器</Text>
         <Text style={styles.title}>土とろくろ</Text>
         <View style={styles.instructionRow}>
           <View style={styles.instructionStep}>
@@ -54,14 +55,14 @@ function Intro({ onStart }: { onStart: () => void }) {
               <Text style={styles.arrowIcon}>→ ←</Text>
               <Text style={styles.thumbIcon}>◉</Text>
             </View>
-            <Text style={styles.instructionTitle}>しめる・ひろげる</Text>
-            <Text style={styles.instructionBody}>両親指を近づけたり、離したり</Text>
+            <Text style={styles.instructionTitle}>両側から支える</Text>
+            <Text style={styles.instructionBody}>土の外側へ、両親指をそっと添える</Text>
           </View>
           <View style={styles.instructionDivider} />
           <View style={styles.instructionStep}>
             <Text style={styles.verticalArrow}>↕</Text>
-            <Text style={styles.instructionTitle}>高さをえらぶ</Text>
-            <Text style={styles.instructionBody}>上下へ滑らせ、整える場所を変える</Text>
+            <Text style={styles.instructionTitle}>上へ引き上げる</Text>
+            <Text style={styles.instructionBody}>上へ滑らせて円筒を立て、胴と口を整える</Text>
           </View>
         </View>
         <Pressable
@@ -144,17 +145,23 @@ function Results({ pieces, bestStreak, onRestart }: {
 
 export default function App() {
   const window = useWindowDimensions();
-  const [phase, setPhase] = useState<Phase>('intro');
-  const [shape, setShape] = useState<ShapeProfile>(() => copyProfile(INITIAL_PROFILE));
+  const qaState = typeof globalThis.location === 'object'
+    ? new URLSearchParams(globalThis.location.search).get('qa')
+    : null;
+  const qaProgress = qaState === 'start' ? 0 : qaState === 'mid' ? 0.52 : qaState === 'finish' ? 1 : null;
+  const [phase, setPhase] = useState<Phase>(qaProgress === null ? 'intro' : 'playing');
+  const [shape, setShape] = useState<ShapeProfile>(() =>
+    qaState === 'finish' ? copyProfile(CHALLENGES[0].profile) : copyProfile(INITIAL_PROFILE));
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [pieces, setPieces] = useState<FiredPiece[]>([]);
   const [timeLeft, setTimeLeft] = useState(ROUND_SECONDS);
   const [sessionLeft, setSessionLeft] = useState(SESSION_SECONDS);
   const [touchCount, setTouchCount] = useState(0);
+  const [formingProgress, setFormingProgress] = useState(qaProgress ?? 0);
   const [hasShaped, setHasShaped] = useState(false);
   const [masterMood, setMasterMood] = useState<MasterMood>('watching');
-  const [masterMessage, setMasterMessage] = useState('両の親指で\n土を挟むのじゃ');
+  const [masterMessage, setMasterMessage] = useState('両側から支え\nまず上へ引くのじゃ');
   const [playArea, setPlayArea] = useState({ width: window.width, height: window.height });
   const passStartedAt = useRef<number | null>(null);
   const lastTick = useRef(Date.now());
@@ -175,11 +182,12 @@ export default function App() {
     transitionLocked.current = false;
     passStartedAt.current = null;
     setShape(copyProfile(INITIAL_PROFILE));
+    setFormingProgress(0);
     setHasShaped(false);
     setTimeLeft(ROUND_SECONDS);
     setStreak(nextStreak);
     setMasterMood('watching');
-    setMasterMessage('両の親指で\n土を挟むのじゃ');
+    setMasterMessage('両側から支え\nまず上へ引くのじゃ');
     setPhase('playing');
     lastTick.current = Date.now();
   }, []);
@@ -245,13 +253,13 @@ export default function App() {
       finishSession();
       return;
     }
-    if (hasShaped && scoring.total >= challenge.passScore) {
+    if (hasShaped && formingProgress >= 0.86 && scoring.total >= challenge.passScore) {
       if (passStartedAt.current === null) passStartedAt.current = Date.now();
       if ((Date.now() - passStartedAt.current) / 1000 >= PASS_HOLD_SECONDS) handleSuccess();
     } else {
       passStartedAt.current = null;
     }
-  }, [active, challenge.passScore, finishSession, handleFailure, handleSuccess, hasShaped, scoring.total, sessionLeft, timeLeft]);
+  }, [active, challenge.passScore, finishSession, formingProgress, handleFailure, handleSuccess, hasShaped, scoring.total, sessionLeft, timeLeft]);
 
   const beginGame = () => {
     setPieces([]);
@@ -263,6 +271,7 @@ export default function App() {
   const resetClay = () => {
     if (!active) return;
     setShape(copyProfile(INITIAL_PROFILE));
+    setFormingProgress(0);
     setHasShaped(false);
     passStartedAt.current = null;
     setMasterMood('surprised');
@@ -307,6 +316,11 @@ export default function App() {
             interactive={active}
             score={scoring.total}
             passScore={challenge.passScore}
+            formingProgress={formingProgress}
+            onFormingProgressChange={(progress: number) => {
+              setFormingProgress(progress);
+              if (progress > 0.03) setHasShaped(true);
+            }}
             onShapeChange={(next) => {
               setShape(next);
               const movement = next.left.reduce(
@@ -321,7 +335,15 @@ export default function App() {
               setTouchCount(count);
               if (count >= 2 && active) {
                 setMasterMood('watching');
-                setMasterMessage(scoring.total >= challenge.passScore - 8 ? 'そうじゃ！\nそのまま息を合わせい' : 'ゆっくりじゃ\n土を急かすでない');
+                setMasterMessage(
+                  formingProgress < 0.34
+                    ? '両側で支えて\n上へ、上へじゃ'
+                    : formingProgress < 0.76
+                      ? '円筒が立ったぞ\n次は胴を整えい'
+                      : scoring.total >= challenge.passScore - 8
+                        ? '口縁まで来たぞ\nそのまま息を合わせい'
+                        : '形を見ながら\n締めて、広げるのじゃ',
+                );
               }
             }}
           />

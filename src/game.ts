@@ -10,6 +10,20 @@ export const SEGMENT_COUNT = 24;
 export const MIN_RADIUS = 0.14;
 export const MAX_RADIUS = 0.9;
 
+/** The four visually distinct steps of throwing one piece on the wheel. */
+export type FormingStage = 'lump' | 'cylinder' | 'body' | 'rim';
+
+/**
+ * Progress at which the clay has enough height for each later operation.
+ * Keeping these values here lets the renderer and instructions use the same
+ * language without coupling the game rules to React Native.
+ */
+export const FORMING_STAGE_START = Object.freeze({
+  cylinder: 0.24,
+  body: 0.5,
+  rim: 0.82,
+} as const);
+
 export interface ShapeProfile {
   /** Distance from centre to the left wall, bottom-to-top. */
   readonly left: readonly number[];
@@ -94,15 +108,53 @@ const freezeProfile = (profile: ShapeProfile): ShapeProfile =>
     right: Object.freeze([...profile.right]),
   });
 
-/** A forgiving column of clay from which every challenge begins. */
+/**
+ * A centred, squat mound of wet clay from which every challenge begins.
+ * The renderer compresses it vertically while forming progress is near zero;
+ * the taper here supplies the rounded mound silhouette instead of resembling
+ * an already-thrown vessel.
+ */
 export const INITIAL_PROFILE: ShapeProfile = freezeProfile(
   symmetric([
-    0.27, 0.31, 0.36, 0.41, 0.45, 0.48,
-    0.5, 0.51, 0.52, 0.52, 0.52, 0.52,
-    0.51, 0.5, 0.49, 0.47, 0.45, 0.43,
-    0.42, 0.41, 0.41, 0.42, 0.44, 0.47,
+    0.36, 0.42, 0.5, 0.58, 0.65, 0.7,
+    0.73, 0.74, 0.74, 0.72, 0.69, 0.65,
+    0.6, 0.55, 0.5, 0.46, 0.43, 0.4,
+    0.38, 0.36, 0.35, 0.34, 0.34, 0.35,
   ]),
 );
+
+/** Returns the instruction/rendering phase for normalised 0..1 progress. */
+export function formingStage(progress: number): FormingStage {
+  const safeProgress = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  if (safeProgress < FORMING_STAGE_START.cylinder) return 'lump';
+  if (safeProgress < FORMING_STAGE_START.body) return 'cylinder';
+  if (safeProgress < FORMING_STAGE_START.rim) return 'body';
+  return 'rim';
+}
+
+/**
+ * Advances throwing progress from a simultaneous upward two-thumb pull.
+ * `pullDelta` is a normalised upward distance (positive is up). Downward or
+ * invalid motion never undoes work, and one frame is capped to avoid a touch
+ * discontinuity instantly completing the piece.
+ */
+export function advanceForming(progress: number, pullDelta: number): number {
+  const safeProgress = clamp(Number.isFinite(progress) ? progress : 0, 0, 1);
+  const upwardPull = clamp(Number.isFinite(pullDelta) ? pullDelta : 0, 0, 0.2);
+  return round3(clamp(safeProgress + upwardPull, 0, 1));
+}
+
+/** True only when two contacts brace opposite sides of the wheel centre. */
+export function hasOpposedSupports(
+  leftX: number,
+  rightX: number,
+  centreX: number,
+  minimumClearance: number,
+): boolean {
+  if (![leftX, rightX, centreX, minimumClearance].every(Number.isFinite)) return false;
+  const clearance = Math.max(0, minimumClearance);
+  return leftX < centreX - clearance && rightX > centreX + clearance;
+}
 
 const BASE_CHALLENGES: readonly Challenge[] = [
   {

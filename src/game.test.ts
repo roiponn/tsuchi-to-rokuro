@@ -8,8 +8,11 @@ import {
   MAX_RADIUS,
   MIN_RADIUS,
   SEGMENT_COUNT,
+  advanceForming,
   deformShape,
   describeFailure,
+  formingStage,
+  hasOpposedSupports,
   getChallenge,
   scoreShape,
 } from './game.ts';
@@ -29,6 +32,51 @@ test('profiles are bottom-to-top arrays with six authored challenges', () => {
     assert.equal(challenge.timeLimitSeconds, 30);
   }
   assert.ok(CHALLENGES[0].profile.left[0] < CHALLENGES[0].profile.left.at(-1));
+});
+
+test('opening clay is a low centred mound, not a finished vessel', () => {
+  assert.deepEqual(INITIAL_PROFILE.left, INITIAL_PROFILE.right);
+  assert.ok(INITIAL_PROFILE.left[7] > INITIAL_PROFILE.left[0], 'mound swells from its foot');
+  assert.ok(
+    INITIAL_PROFILE.left[7] > INITIAL_PROFILE.left.at(-1)!,
+    'rounded mound falls away above its widest point',
+  );
+  assert.equal(formingStage(0), 'lump');
+});
+
+test('upward pull advances through lump, cylinder, body and finished rim stages', () => {
+  let progress = 0;
+  assert.equal(formingStage(progress), 'lump');
+
+  progress = advanceForming(progress, 0.24);
+  assert.equal(progress, 0.2, 'one discontinuous frame is capped');
+  assert.equal(formingStage(progress), 'lump');
+
+  progress = advanceForming(progress, 0.04);
+  assert.equal(formingStage(progress), 'cylinder');
+  progress = advanceForming(progress, 0.26);
+  assert.equal(formingStage(progress), 'cylinder');
+  progress = advanceForming(progress, 0.06);
+  assert.equal(formingStage(progress), 'body');
+  progress = advanceForming(progress, 0.32);
+  assert.equal(formingStage(progress), 'body');
+  progress = advanceForming(progress, 0.12);
+  assert.equal(formingStage(progress), 'rim');
+});
+
+test('forming progress is monotonic, finite and clamped', () => {
+  assert.equal(advanceForming(0.5, -0.3), 0.5, 'downward motion does not collapse the piece');
+  assert.equal(advanceForming(0.95, 0.2), 1);
+  assert.equal(advanceForming(Number.NaN, Number.NaN), 0);
+  assert.equal(formingStage(-1), 'lump');
+  assert.equal(formingStage(99), 'rim');
+});
+
+test('forming requires two contacts bracing opposite sides of the clay', () => {
+  assert.equal(hasOpposedSupports(30, 70, 50, 5), true);
+  assert.equal(hasOpposedSupports(60, 80, 50, 5), false, 'two right-side touches are rejected');
+  assert.equal(hasOpposedSupports(20, 45, 50, 5), false, 'a contact inside the centre clearance is rejected');
+  assert.equal(hasOpposedSupports(Number.NaN, 70, 50, 5), false);
 });
 
 test('left and right thumbs deform their own local walls independently', () => {
