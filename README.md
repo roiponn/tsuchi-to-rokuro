@@ -4,6 +4,12 @@
 
 ![土とろくろのプレイ画面](docs/preview.png)
 
+## ブラウザで遊ぶ
+
+**[誰でも遊べる公開版を開く](https://roiponn.github.io/tsuchi-to-rokuro/)**
+
+スマートフォンを横向きにし、左右の親指で同時に触れて遊んでください。PCではタッチ対応端末での操作を推奨します。
+
 ## 実機で試す
 
 1. Node.js 22以降と、iOS / Android端末のExpo Goを用意します。
